@@ -1,1 +1,6 @@
-<Solution />
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TlsSimulation.CertificateAuthority.Contracts/TlsSimulation.CertificateAuthority.Contracts.csproj" />
+    <Project Path="src/TlsSimulation/TlsSimulation.csproj" />
+  </Folder>
+</Solution>
