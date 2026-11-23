@@ -12,6 +12,12 @@ public sealed class SimulationSettings
     [Range(0, 1000)]
     public int PacketDelayMilliseconds { get; set; }
 
+    [Range(16, 65536)]
+    public int FileChunkSize { get; set; }
+
+    [Required]
+    public string ReceivedFilesDirectory { get; set; } = string.Empty;
+
     [MinLength(5)]
     public string[] Nodes { get; set; } = [];
 

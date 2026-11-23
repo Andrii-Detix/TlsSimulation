@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using TlsSimulation.Chat;
+using TlsSimulation.FileTransfer;
 using TlsSimulation.Handshake;
 using TlsSimulation.Messaging;
 using TlsSimulation.Network;
@@ -18,6 +19,7 @@ public sealed class SimulationEnvironment : IDisposable
         HandshakeRunner handshakes,
         SecureMessenger messenger,
         ChatService chat,
+        FileTransferService files,
         ILoggerFactory loggerFactory,
         IReadOnlyDictionary<string, SimulatedNode> nodes)
     {
@@ -28,6 +30,7 @@ public sealed class SimulationEnvironment : IDisposable
         Handshakes = handshakes;
         Messenger = messenger;
         Chat = chat;
+        Files = files;
         LoggerFactory = loggerFactory;
         Nodes = nodes;
     }
@@ -45,6 +48,8 @@ public sealed class SimulationEnvironment : IDisposable
     public SecureMessenger Messenger { get; }
 
     public ChatService Chat { get; }
+
+    public FileTransferService Files { get; }
 
     public ILoggerFactory LoggerFactory { get; }
 
@@ -70,8 +75,13 @@ public sealed class SimulationEnvironment : IDisposable
         var handshakes = new HandshakeRunner(network, certificateAuthority, loggerFactory);
         var messenger = new SecureMessenger(network, handshakes, loggerFactory.CreateLogger<SecureMessenger>());
         var chat = new ChatService(messenger, loggerFactory.CreateLogger<ChatService>());
+        var files = new FileTransferService(
+            messenger,
+            settings.FileChunkSize,
+            settings.ReceivedFilesDirectory,
+            loggerFactory.CreateLogger<FileTransferService>());
 
-        return new SimulationEnvironment(settings, topology, network, certificateAuthority, handshakes, messenger, chat, loggerFactory, nodes);
+        return new SimulationEnvironment(settings, topology, network, certificateAuthority, handshakes, messenger, chat, files, loggerFactory, nodes);
     }
 
     public SimulatedNode Node(string id)
