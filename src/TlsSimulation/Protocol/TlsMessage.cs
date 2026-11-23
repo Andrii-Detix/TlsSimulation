@@ -7,4 +7,5 @@ namespace TlsSimulation.Protocol;
 [JsonDerivedType(typeof(ServerHello), nameof(ServerHello))]
 [JsonDerivedType(typeof(ClientKeyExchange), nameof(ClientKeyExchange))]
 [JsonDerivedType(typeof(Finished), nameof(Finished))]
+[JsonDerivedType(typeof(ApplicationData), nameof(ApplicationData))]
 public abstract record TlsMessage;
