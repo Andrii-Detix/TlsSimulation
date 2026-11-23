@@ -10,6 +10,11 @@ public sealed class SimulatedNode(string id, RSA privateKey, string certificateP
 
     public string CertificatePem { get; } = certificatePem;
 
+    public byte[] DecryptPremaster(byte[] encryptedPremaster)
+    {
+        return _privateKey.Decrypt(encryptedPremaster, RSAEncryptionPadding.OaepSHA256);
+    }
+
     public void Dispose()
     {
         _privateKey.Dispose();
