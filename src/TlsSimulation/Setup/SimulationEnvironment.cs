@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using TlsSimulation.Chat;
 using TlsSimulation.Handshake;
 using TlsSimulation.Messaging;
 using TlsSimulation.Network;
@@ -16,6 +17,7 @@ public sealed class SimulationEnvironment : IDisposable
         CertificateAuthorityClient certificateAuthority,
         HandshakeRunner handshakes,
         SecureMessenger messenger,
+        ChatService chat,
         ILoggerFactory loggerFactory,
         IReadOnlyDictionary<string, SimulatedNode> nodes)
     {
@@ -25,6 +27,7 @@ public sealed class SimulationEnvironment : IDisposable
         CertificateAuthority = certificateAuthority;
         Handshakes = handshakes;
         Messenger = messenger;
+        Chat = chat;
         LoggerFactory = loggerFactory;
         Nodes = nodes;
     }
@@ -40,6 +43,8 @@ public sealed class SimulationEnvironment : IDisposable
     public HandshakeRunner Handshakes { get; }
 
     public SecureMessenger Messenger { get; }
+
+    public ChatService Chat { get; }
 
     public ILoggerFactory LoggerFactory { get; }
 
@@ -64,8 +69,9 @@ public sealed class SimulationEnvironment : IDisposable
         var nodes = await CreateNodesAsync(settings.Nodes, nodeFactory, ct);
         var handshakes = new HandshakeRunner(network, certificateAuthority, loggerFactory);
         var messenger = new SecureMessenger(network, handshakes, loggerFactory.CreateLogger<SecureMessenger>());
+        var chat = new ChatService(messenger, loggerFactory.CreateLogger<ChatService>());
 
-        return new SimulationEnvironment(settings, topology, network, certificateAuthority, handshakes, messenger, loggerFactory, nodes);
+        return new SimulationEnvironment(settings, topology, network, certificateAuthority, handshakes, messenger, chat, loggerFactory, nodes);
     }
 
     public SimulatedNode Node(string id)
