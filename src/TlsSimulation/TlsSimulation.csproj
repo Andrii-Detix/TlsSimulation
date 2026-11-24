@@ -10,4 +10,7 @@
   <ItemGroup>
     <ProjectReference Include="../TlsSimulation.CertificateAuthority.Contracts/TlsSimulation.CertificateAuthority.Contracts.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
