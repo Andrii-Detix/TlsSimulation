@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using TlsSimulation.Broadcast;
 using TlsSimulation.Chat;
 using TlsSimulation.FileTransfer;
 using TlsSimulation.Handshake;
@@ -20,6 +21,7 @@ public sealed class SimulationEnvironment : IDisposable
         SecureMessenger messenger,
         ChatService chat,
         FileTransferService files,
+        BroadcastService broadcasts,
         ILoggerFactory loggerFactory,
         IReadOnlyDictionary<string, SimulatedNode> nodes)
     {
@@ -31,6 +33,7 @@ public sealed class SimulationEnvironment : IDisposable
         Messenger = messenger;
         Chat = chat;
         Files = files;
+        Broadcasts = broadcasts;
         LoggerFactory = loggerFactory;
         Nodes = nodes;
     }
@@ -50,6 +53,8 @@ public sealed class SimulationEnvironment : IDisposable
     public ChatService Chat { get; }
 
     public FileTransferService Files { get; }
+
+    public BroadcastService Broadcasts { get; }
 
     public ILoggerFactory LoggerFactory { get; }
 
@@ -80,8 +85,20 @@ public sealed class SimulationEnvironment : IDisposable
             settings.FileChunkSize,
             settings.ReceivedFilesDirectory,
             loggerFactory.CreateLogger<FileTransferService>());
+        var broadcasts = new BroadcastService(topology, messenger, nodes, loggerFactory.CreateLogger<BroadcastService>());
 
-        return new SimulationEnvironment(settings, topology, network, certificateAuthority, handshakes, messenger, chat, files, loggerFactory, nodes);
+        return new SimulationEnvironment(
+            settings,
+            topology,
+            network,
+            certificateAuthority,
+            handshakes,
+            messenger,
+            chat,
+            files,
+            broadcasts,
+            loggerFactory,
+            nodes);
     }
 
     public SimulatedNode Node(string id)

@@ -6,4 +6,5 @@ namespace TlsSimulation.Messaging;
 [JsonDerivedType(typeof(ChatMessage), "Chat")]
 [JsonDerivedType(typeof(FileStart), "FileStart")]
 [JsonDerivedType(typeof(FileChunk), "FileChunk")]
+[JsonDerivedType(typeof(BroadcastMessage), "Broadcast")]
 public abstract record AppMessage;
