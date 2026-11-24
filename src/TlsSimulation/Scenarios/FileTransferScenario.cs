@@ -14,7 +14,9 @@ public sealed partial class FileTransferScenario : IScenario
         var logger = environment.LoggerFactory.CreateLogger<FileTransferScenario>();
         var client = environment.Node(environment.Settings.Scenarios.MeshClient);
         var server = environment.Node(environment.Settings.Scenarios.MeshServer);
-        var sourcePath = Path.Combine(AppContext.BaseDirectory, environment.Settings.Scenarios.SampleFile);
+        var sourcePath = Path.Combine(
+            AppContext.BaseDirectory,
+            environment.Settings.Scenarios.SampleFile);
 
         var received = await environment.Files.SendFileAsync(client, server, sourcePath, ct);
 

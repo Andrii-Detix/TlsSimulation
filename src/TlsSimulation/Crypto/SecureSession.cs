@@ -40,7 +40,12 @@ public sealed class SecureSession
         var tag = new byte[TlsConstants.AuthenticationTagLength];
 
         using var aes = new AesGcm(_writeKey, TlsConstants.AuthenticationTagLength);
-        aes.Encrypt(BuildNonce(_writeIv, sequence), plaintext, ciphertext, tag, SequenceBytes(sequence));
+        aes.Encrypt(
+            BuildNonce(_writeIv, sequence),
+            plaintext,
+            ciphertext,
+            tag,
+            SequenceBytes(sequence));
         _sendSequence++;
 
         return new EncryptedRecord(sequence, ciphertext, tag);
@@ -50,9 +55,7 @@ public sealed class SecureSession
     {
         if (record.Sequence != _receiveSequence)
         {
-            throw new TlsSimulationException(
-                SimulationFailure.RecordRejected,
-                string.Create(CultureInfo.InvariantCulture, $"Unexpected record sequence {record.Sequence}, expected {_receiveSequence}"));
+            throw CreateUnexpectedSequenceFailure(record.Sequence);
         }
 
         var plaintext = Decrypt(record);
@@ -68,7 +71,12 @@ public sealed class SecureSession
         try
         {
             using var aes = new AesGcm(_readKey, TlsConstants.AuthenticationTagLength);
-            aes.Decrypt(BuildNonce(_readIv, record.Sequence), record.Ciphertext, record.Tag, plaintext, SequenceBytes(record.Sequence));
+            aes.Decrypt(
+                BuildNonce(_readIv, record.Sequence),
+                record.Ciphertext,
+                record.Tag,
+                plaintext,
+                SequenceBytes(record.Sequence));
         }
         catch (AuthenticationTagMismatchException)
         {
@@ -77,6 +85,13 @@ public sealed class SecureSession
 
         return plaintext;
     }
+
+    private TlsSimulationException CreateUnexpectedSequenceFailure(long actualSequence) =>
+        new(
+            SimulationFailure.RecordRejected,
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"Unexpected record sequence {actualSequence}, expected {_receiveSequence}"));
 
     private static TlsSimulationException RecordAuthenticationFailed() =>
         new(SimulationFailure.RecordRejected, "Record authentication failed");

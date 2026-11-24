@@ -28,6 +28,15 @@ public sealed partial class CertificateValidator(
         return new ValidateCertificateResponse(false, reason, null, null);
     }
 
+    private static ValidateCertificateResponse Valid(X509Certificate2 certificate)
+    {
+        return new ValidateCertificateResponse(
+            true,
+            null,
+            certificate.Subject,
+            new DateTimeOffset(certificate.NotAfter));
+    }
+
     private static X509Certificate2? ParseOrNull(string certificatePem)
     {
         try
@@ -65,7 +74,7 @@ public sealed partial class CertificateValidator(
         }
 
         return certificate.Subject == $"CN={expectedNodeId}"
-            ? new ValidateCertificateResponse(true, null, certificate.Subject, new DateTimeOffset(certificate.NotAfter))
+            ? Valid(certificate)
             : Invalid(ValidationReasons.SubjectMismatch);
     }
 
@@ -80,6 +89,8 @@ public sealed partial class CertificateValidator(
         return chain.Build(certificate) && chain.ChainElements.Count == ExpectedChainLength;
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Certificate validated: expected node {ExpectedNodeId}, valid {IsValid}, reason {Reason}")]
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Certificate validated: expected node {ExpectedNodeId}, valid {IsValid}, reason {Reason}")]
     private partial void LogCertificateValidated(string expectedNodeId, bool isValid, string? reason);
 }

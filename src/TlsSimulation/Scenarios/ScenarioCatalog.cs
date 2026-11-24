@@ -13,6 +13,7 @@ public static class ScenarioCatalog
 
     public static IScenario? Find(string name)
     {
-        return All.FirstOrDefault(scenario => string.Equals(scenario.Name, name, StringComparison.OrdinalIgnoreCase));
+        return All.FirstOrDefault(scenario =>
+            string.Equals(scenario.Name, name, StringComparison.OrdinalIgnoreCase));
     }
 }

@@ -8,7 +8,9 @@ using TlsSimulation.Setup;
 
 namespace TlsSimulation.Nodes;
 
-public sealed partial class NodeFactory(CertificateAuthorityClient certificateAuthority, ILogger<NodeFactory> logger)
+public sealed partial class NodeFactory(
+    CertificateAuthorityClient certificateAuthority,
+    ILogger<NodeFactory> logger)
 {
     private const string ValidUntilFormat = "u";
 
@@ -22,12 +24,18 @@ public sealed partial class NodeFactory(CertificateAuthorityClient certificateAu
         return await CreateNodeOrDisposeKeyAsync(nodeId, key, ct);
     }
 
-    private async Task<SimulatedNode> CreateNodeOrDisposeKeyAsync(string nodeId, RSA key, CancellationToken ct)
+    private async Task<SimulatedNode> CreateNodeOrDisposeKeyAsync(
+        string nodeId,
+        RSA key,
+        CancellationToken ct)
     {
         try
         {
             var csrPem = CertificateSigningRequest.CreatePem(nodeId, key);
-            var certificatePem = await _certificateAuthority.IssueCertificateAsync(nodeId, csrPem, ct);
+            var certificatePem = await _certificateAuthority.IssueCertificateAsync(
+                nodeId,
+                csrPem,
+                ct);
             LogCertificateReceived(nodeId, certificatePem);
 
             return new SimulatedNode(nodeId, key, certificatePem);
@@ -42,7 +50,9 @@ public sealed partial class NodeFactory(CertificateAuthorityClient certificateAu
     private void LogCertificateReceived(string nodeId, string certificatePem)
     {
         using var certificate = LoadCertificate(certificatePem);
-        var validUntil = certificate.NotAfter.ToUniversalTime().ToString(ValidUntilFormat, CultureInfo.InvariantCulture);
+        var validUntil = certificate.NotAfter
+            .ToUniversalTime()
+            .ToString(ValidUntilFormat, CultureInfo.InvariantCulture);
 
         LogCertificateReceived(nodeId, certificate.Subject, validUntil);
     }
@@ -55,10 +65,14 @@ public sealed partial class NodeFactory(CertificateAuthorityClient certificateAu
         }
         catch (CryptographicException)
         {
-            throw new TlsSimulationException(SimulationFailure.ProtocolViolation, "Certificate authority sent an unreadable certificate");
+            throw new TlsSimulationException(
+                SimulationFailure.ProtocolViolation,
+                "Certificate authority sent an unreadable certificate");
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Node {NodeId} received certificate {Subject}, valid until {NotAfter}")]
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Node {NodeId} received certificate {Subject}, valid until {NotAfter}")]
     private partial void LogCertificateReceived(string nodeId, string subject, string notAfter);
 }

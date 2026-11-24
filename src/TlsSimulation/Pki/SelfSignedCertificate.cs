@@ -10,7 +10,11 @@ public static class SelfSignedCertificate
 
     public static string CreatePem(string claimedNodeId, RSA key)
     {
-        var request = new CertificateRequest($"CN={claimedNodeId}", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        var request = new CertificateRequest(
+            $"CN={claimedNodeId}",
+            key,
+            HashAlgorithmName.SHA256,
+            RSASignaturePadding.Pkcs1);
         using var certificate = request.CreateSelfSigned(ValidFrom, ValidUntil);
 
         return certificate.ExportCertificatePem();

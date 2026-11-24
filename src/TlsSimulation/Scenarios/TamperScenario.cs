@@ -38,9 +38,10 @@ public sealed partial class TamperScenario : IScenario
         CancellationToken ct)
     {
         var sealedRecord = environment.Messenger.Seal(client, server.Id, new ChatMessage(Text));
-        var tampered = sealedRecord with { Record = sealedRecord.Record with { Ciphertext = FlipFirstByte(sealedRecord.Record.Ciphertext) } };
+        var tampered = Tamper(sealedRecord);
 
-        var failure = RequireRecordRejection(await TryDeliverAsync(environment, client, server, tampered, ct), AuthenticationReason);
+        var outcome = await TryDeliverAsync(environment, client, server, tampered, ct);
+        var failure = RequireRecordRejection(outcome, AuthenticationReason);
 
         LogTamperRejected(logger, client.Id, server.Id, failure.Message);
     }
@@ -63,9 +64,17 @@ public sealed partial class TamperScenario : IScenario
                 $"The valid record from {client.Id} to {server.Id} was rejected: {firstFailure.Message}");
         }
 
-        var failure = RequireRecordRejection(await TryDeliverAsync(environment, client, server, sealedRecord, ct), SequenceReason);
+        var replayOutcome = await TryDeliverAsync(environment, client, server, sealedRecord, ct);
+        var failure = RequireRecordRejection(replayOutcome, SequenceReason);
 
         LogReplayRejected(logger, client.Id, server.Id, failure.Message);
+    }
+
+    private static ApplicationData Tamper(ApplicationData data)
+    {
+        var tamperedRecord = data.Record with { Ciphertext = FlipFirstByte(data.Record.Ciphertext) };
+
+        return data with { Record = tamperedRecord };
     }
 
     private static byte[] FlipFirstByte(byte[] ciphertext)
@@ -111,7 +120,9 @@ public sealed partial class TamperScenario : IScenario
         }
     }
 
-    private static TlsSimulationException RequireRecordRejection(TlsSimulationException? failure, string expectedReason)
+    private static TlsSimulationException RequireRecordRejection(
+        TlsSimulationException? failure,
+        string expectedReason)
     {
         if (failure is null)
         {
@@ -120,24 +131,38 @@ public sealed partial class TamperScenario : IScenario
                 $"A record was accepted although it had to be rejected ({expectedReason})");
         }
 
-        if (failure.Failure != SimulationFailure.RecordRejected
-            || !failure.Message.Contains(expectedReason, StringComparison.OrdinalIgnoreCase))
+        if (!IsRecordRejection(failure, expectedReason))
         {
             throw new TlsSimulationException(
                 SimulationFailure.ScenarioFailed,
-                $"A record failed with {failure.Failure} instead of a record rejection ({expectedReason}): {failure.Message}");
+                $"A record failed with {failure.Failure} instead of a record rejection "
+                + $"({expectedReason}): {failure.Message}");
         }
 
         return failure;
     }
 
+    private static bool IsRecordRejection(TlsSimulationException failure, string expectedReason)
+    {
+        return failure.Failure == SimulationFailure.RecordRejected
+            && failure.Message.Contains(expectedReason, StringComparison.OrdinalIgnoreCase);
+    }
+
     [LoggerMessage(
         Level = LogLevel.Information,
         Message = "Tampered record from {Client} rejected by {Server}: {Message}")]
-    private static partial void LogTamperRejected(ILogger logger, string client, string server, string message);
+    private static partial void LogTamperRejected(
+        ILogger logger,
+        string client,
+        string server,
+        string message);
 
     [LoggerMessage(
         Level = LogLevel.Information,
         Message = "Replayed record from {Client} rejected by {Server}: {Message}")]
-    private static partial void LogReplayRejected(ILogger logger, string client, string server, string message);
+    private static partial void LogReplayRejected(
+        ILogger logger,
+        string client,
+        string server,
+        string message);
 }

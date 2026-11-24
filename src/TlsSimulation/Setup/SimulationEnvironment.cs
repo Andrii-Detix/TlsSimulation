@@ -73,19 +73,31 @@ public sealed class SimulationEnvironment : IDisposable
             TimeSpan.FromMilliseconds(settings.PacketDelayMilliseconds),
             timeProvider,
             loggerFactory.CreateLogger<RadioLink>());
-        var network = new MeshNetwork(topology, radioLink, loggerFactory.CreateLogger<MeshNetwork>());
+        var network = new MeshNetwork(
+            topology,
+            radioLink,
+            loggerFactory.CreateLogger<MeshNetwork>());
         var certificateAuthority = new CertificateAuthorityClient(certificateAuthorityHttpClient);
-        var nodeFactory = new NodeFactory(certificateAuthority, loggerFactory.CreateLogger<NodeFactory>());
+        var nodeFactory = new NodeFactory(
+            certificateAuthority,
+            loggerFactory.CreateLogger<NodeFactory>());
         var nodes = await CreateNodesAsync(settings.Nodes, nodeFactory, ct);
         var handshakes = new HandshakeRunner(network, certificateAuthority, loggerFactory);
-        var messenger = new SecureMessenger(network, handshakes, loggerFactory.CreateLogger<SecureMessenger>());
+        var messenger = new SecureMessenger(
+            network,
+            handshakes,
+            loggerFactory.CreateLogger<SecureMessenger>());
         var chat = new ChatService(messenger, loggerFactory.CreateLogger<ChatService>());
         var files = new FileTransferService(
             messenger,
             settings.FileChunkSize,
             settings.ReceivedFilesDirectory,
             loggerFactory.CreateLogger<FileTransferService>());
-        var broadcasts = new BroadcastService(topology, messenger, nodes, loggerFactory.CreateLogger<BroadcastService>());
+        var broadcasts = new BroadcastService(
+            topology,
+            messenger,
+            nodes,
+            loggerFactory.CreateLogger<BroadcastService>());
 
         return new SimulationEnvironment(
             settings,

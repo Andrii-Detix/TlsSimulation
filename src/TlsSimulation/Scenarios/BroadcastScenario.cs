@@ -18,7 +18,13 @@ public sealed partial class BroadcastScenario : IScenario
 
         var report = await environment.Broadcasts.BroadcastAsync(origin, Text, ct);
 
-        LogReport(logger, report.Origin, FormatNodes(report.Reached), report.Hops, report.DuplicatesDropped, FormatNodes(report.Unreachable));
+        LogReport(
+            logger,
+            report.Origin,
+            FormatNodes(report.Reached),
+            report.Hops,
+            report.DuplicatesDropped,
+            FormatNodes(report.Unreachable));
 
         if (report.Reached.Count == 0)
         {
@@ -35,7 +41,8 @@ public sealed partial class BroadcastScenario : IScenario
 
     [LoggerMessage(
         Level = LogLevel.Information,
-        Message = "Broadcast from {Origin} reached {Reached}; hops {Hops}; duplicates dropped {DuplicatesDropped}; unreachable {Unreachable}")]
+        Message = "Broadcast from {Origin} reached {Reached}; hops {Hops}; " +
+            "duplicates dropped {DuplicatesDropped}; unreachable {Unreachable}")]
     private static partial void LogReport(
         ILogger logger,
         string origin,

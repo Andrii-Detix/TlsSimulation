@@ -45,6 +45,8 @@ public static class TlsMessageSerializer
 
     private static TlsSimulationException CreateMalformedException(string expected)
     {
-        return new TlsSimulationException(SimulationFailure.ProtocolViolation, $"Malformed {expected} message");
+        return new TlsSimulationException(
+            SimulationFailure.ProtocolViolation,
+            $"Malformed {expected} message");
     }
 }

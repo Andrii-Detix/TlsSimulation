@@ -7,7 +7,11 @@ public static class CertificateSigningRequest
 {
     public static string CreatePem(string nodeId, RSA key)
     {
-        var request = new CertificateRequest($"CN={nodeId}", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        var request = new CertificateRequest(
+            $"CN={nodeId}",
+            key,
+            HashAlgorithmName.SHA256,
+            RSASignaturePadding.Pkcs1);
 
         return request.CreateSigningRequestPem();
     }

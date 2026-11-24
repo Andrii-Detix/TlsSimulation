@@ -37,7 +37,8 @@ public static class PacketFragmenter
 
         if (packets.Count != total)
         {
-            throw new InvalidOperationException($"Expected {total} packets but received {packets.Count}");
+            throw new InvalidOperationException(
+                $"Expected {total} packets but received {packets.Count}");
         }
 
         for (var index = 0; index < packets.Count; index++)
@@ -51,7 +52,8 @@ public static class PacketFragmenter
         if (packet.Sequence != expectedSequence || packet.Total != expectedTotal)
         {
             throw new InvalidOperationException(
-                $"Expected packet {expectedSequence}/{expectedTotal} but received {packet.Sequence}/{packet.Total}");
+                $"Expected packet {expectedSequence}/{expectedTotal} "
+                + $"but received {packet.Sequence}/{packet.Total}");
         }
     }
 }

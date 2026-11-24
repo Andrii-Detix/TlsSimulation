@@ -39,31 +39,26 @@ public static partial class Program
             return UsageExitCode;
         }
 
-        var configuration = new ConfigurationBuilder()
-            .SetBasePath(AppContext.BaseDirectory)
-            .AddJsonFile(SettingsFileName)
-            .Build();
+        var configuration = LoadConfiguration();
         using var loggerFactory = CreateLoggerFactory(configuration);
         var logger = loggerFactory.CreateLogger(nameof(Program));
 
         try
         {
             var settings = SimulationSettings.Load(configuration);
-            using var httpClient = new HttpClient
-            {
-                BaseAddress = new Uri(settings.CertificateAuthorityUrl),
-                Timeout = CertificateAuthorityTimeout,
-            };
+            using var httpClient = CreateCertificateAuthorityClient(settings);
             using var cancellation = new CancellationTokenSource();
-            Console.CancelKeyPress += (_, eventArgs) =>
-            {
-                eventArgs.Cancel = true;
-                cancellation.Cancel();
-            };
+            CancelOnCtrlC(cancellation);
 
             foreach (var scenario in scenarios)
             {
-                await RunScenarioAsync(scenario, settings, httpClient, loggerFactory, logger, cancellation.Token);
+                await RunScenarioAsync(
+                    scenario,
+                    settings,
+                    httpClient,
+                    loggerFactory,
+                    logger,
+                    cancellation.Token);
             }
 
             return SuccessExitCode;
@@ -80,6 +75,32 @@ public static partial class Program
 
             return FailureExitCode;
         }
+    }
+
+    private static IConfiguration LoadConfiguration()
+    {
+        return new ConfigurationBuilder()
+            .SetBasePath(AppContext.BaseDirectory)
+            .AddJsonFile(SettingsFileName)
+            .Build();
+    }
+
+    private static HttpClient CreateCertificateAuthorityClient(SimulationSettings settings)
+    {
+        return new HttpClient
+        {
+            BaseAddress = new Uri(settings.CertificateAuthorityUrl),
+            Timeout = CertificateAuthorityTimeout,
+        };
+    }
+
+    private static void CancelOnCtrlC(CancellationTokenSource cancellation)
+    {
+        Console.CancelKeyPress += (_, eventArgs) =>
+        {
+            eventArgs.Cancel = true;
+            cancellation.Cancel();
+        };
     }
 
     private static void UseInvariantCulture()
@@ -143,7 +164,12 @@ public static partial class Program
     {
         LogScenarioStarted(logger, scenario.Name, scenario.Description);
 
-        using var environment = await SimulationEnvironment.CreateAsync(settings, httpClient, loggerFactory, TimeProvider.System, ct);
+        using var environment = await SimulationEnvironment.CreateAsync(
+            settings,
+            httpClient,
+            loggerFactory,
+            TimeProvider.System,
+            ct);
         await scenario.RunAsync(environment, ct);
     }
 

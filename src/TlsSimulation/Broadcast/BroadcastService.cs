@@ -3,6 +3,7 @@ using TlsSimulation.Messaging;
 using TlsSimulation.Network;
 using TlsSimulation.Nodes;
 using TlsSimulation.Setup;
+using Transmission = (TlsSimulation.Nodes.SimulatedNode Sender, TlsSimulation.Nodes.SimulatedNode Receiver, int Hop);
 
 namespace TlsSimulation.Broadcast;
 
@@ -17,12 +18,15 @@ public sealed partial class BroadcastService(
     private readonly IReadOnlyDictionary<string, SimulatedNode> _nodes = nodes;
     private readonly ILogger<BroadcastService> _logger = logger;
 
-    public async Task<BroadcastReport> BroadcastAsync(SimulatedNode origin, string text, CancellationToken ct)
+    public async Task<BroadcastReport> BroadcastAsync(
+        SimulatedNode origin,
+        string text,
+        CancellationToken ct)
     {
         var messageId = Guid.NewGuid();
         origin.MarkBroadcastSeen(messageId);
 
-        Queue<(SimulatedNode Sender, SimulatedNode Receiver, int Hop)> queue = [];
+        Queue<Transmission> queue = [];
         EnqueueNeighbours(queue, origin, null, 1);
 
         List<(string Receiver, int Hop)> firstDeliveries = [];
@@ -30,24 +34,33 @@ public sealed partial class BroadcastService(
 
         while (queue.TryDequeue(out var step))
         {
-            await TransmitAsync(queue, firstDeliveries, step, new BroadcastMessage(messageId, origin.Id, step.Hop, text), ct);
+            var message = new BroadcastMessage(messageId, origin.Id, step.Hop, text);
+            await TransmitAsync(queue, firstDeliveries, step, message, ct);
             transmissions++;
         }
 
         List<string> reached = [.. firstDeliveries.Select(delivery => delivery.Receiver)];
         var hops = firstDeliveries.Select(delivery => delivery.Hop).DefaultIfEmpty(0).Max();
+        var duplicatesDropped = transmissions - reached.Count;
 
-        return new BroadcastReport(messageId, origin.Id, reached, hops, transmissions - reached.Count, FindUnreachable(origin, reached));
+        return new BroadcastReport(
+            messageId,
+            origin.Id,
+            reached,
+            hops,
+            duplicatesDropped,
+            FindUnreachable(origin, reached));
     }
 
     private async Task TransmitAsync(
-        Queue<(SimulatedNode Sender, SimulatedNode Receiver, int Hop)> queue,
+        Queue<Transmission> queue,
         List<(string Receiver, int Hop)> firstDeliveries,
-        (SimulatedNode Sender, SimulatedNode Receiver, int Hop) step,
+        Transmission step,
         BroadcastMessage message,
         CancellationToken ct)
     {
-        var received = ExpectBroadcast(step.Receiver, step.Sender, await _messenger.SendAsync(step.Sender, step.Receiver, message, ct));
+        var delivered = await _messenger.SendAsync(step.Sender, step.Receiver, message, ct);
+        var received = ExpectBroadcast(step.Receiver, step.Sender, delivered);
 
         if (Receive(queue, step.Sender, step.Receiver, received))
         {
@@ -55,15 +68,19 @@ public sealed partial class BroadcastService(
         }
     }
 
-    private static BroadcastMessage ExpectBroadcast(SimulatedNode receiver, SimulatedNode sender, AppMessage message)
+    private static BroadcastMessage ExpectBroadcast(
+        SimulatedNode receiver,
+        SimulatedNode sender,
+        AppMessage message)
     {
         return message as BroadcastMessage ?? throw new TlsSimulationException(
             SimulationFailure.ProtocolViolation,
-            $"{receiver.Id} received an unexpected message from {sender.Id} instead of a broadcast message");
+            $"{receiver.Id} received an unexpected message from {sender.Id} " +
+            "instead of a broadcast message");
     }
 
     private bool Receive(
-        Queue<(SimulatedNode Sender, SimulatedNode Receiver, int Hop)> queue,
+        Queue<Transmission> queue,
         SimulatedNode sender,
         SimulatedNode receiver,
         BroadcastMessage received)
@@ -82,12 +99,14 @@ public sealed partial class BroadcastService(
     }
 
     private void EnqueueNeighbours(
-        Queue<(SimulatedNode Sender, SimulatedNode Receiver, int Hop)> queue,
+        Queue<Transmission> queue,
         SimulatedNode sender,
         string? excludedNeighbour,
         int hop)
     {
-        foreach (var neighbour in _topology.NeighboursOf(sender.Id).Where(id => id != excludedNeighbour))
+        var neighbours = _topology.NeighboursOf(sender.Id).Where(id => id != excludedNeighbour);
+
+        foreach (var neighbour in neighbours)
         {
             queue.Enqueue((sender, _nodes[neighbour], hop));
         }
@@ -95,13 +114,23 @@ public sealed partial class BroadcastService(
 
     private List<string> FindUnreachable(SimulatedNode origin, List<string> reached)
     {
-        return [.. _topology.Nodes.Where(id => id != origin.Id && !reached.Contains(id)).Order(StringComparer.Ordinal)];
+        return
+        [
+            .. _topology.Nodes
+                .Where(id => id != origin.Id && !reached.Contains(id))
+                .Order(StringComparer.Ordinal)
+        ];
     }
 
     [LoggerMessage(
         Level = LogLevel.Information,
         Message = "[broadcast] {Receiver} received \"{Text}\" from {Origin} via {Sender} (hop {Hop})")]
-    private partial void LogBroadcastReceived(string receiver, string text, string origin, string sender, int hop);
+    private partial void LogBroadcastReceived(
+        string receiver,
+        string text,
+        string origin,
+        string sender,
+        int hop);
 
     [LoggerMessage(
         Level = LogLevel.Information,

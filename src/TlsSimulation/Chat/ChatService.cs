@@ -10,7 +10,11 @@ public sealed partial class ChatService(SecureMessenger messenger, ILogger<ChatS
     private readonly SecureMessenger _messenger = messenger;
     private readonly ILogger<ChatService> _logger = logger;
 
-    public async Task<string> SendAsync(SimulatedNode from, SimulatedNode to, string text, CancellationToken ct)
+    public async Task<string> SendAsync(
+        SimulatedNode from,
+        SimulatedNode to,
+        string text,
+        CancellationToken ct)
     {
         var received = await _messenger.SendAsync(from, to, new ChatMessage(text), ct);
 

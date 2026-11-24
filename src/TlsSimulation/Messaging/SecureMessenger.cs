@@ -7,7 +7,10 @@ using TlsSimulation.Setup;
 
 namespace TlsSimulation.Messaging;
 
-public sealed partial class SecureMessenger(MeshNetwork network, HandshakeRunner handshakes, ILogger<SecureMessenger> logger)
+public sealed partial class SecureMessenger(
+    MeshNetwork network,
+    HandshakeRunner handshakes,
+    ILogger<SecureMessenger> logger)
 {
     private readonly MeshNetwork _network = network;
     private readonly HandshakeRunner _handshakes = handshakes;
@@ -48,7 +51,11 @@ public sealed partial class SecureMessenger(MeshNetwork network, HandshakeRunner
         return AppMessageSerializer.Deserialize(plaintext);
     }
 
-    public async Task<AppMessage> SendAsync(SimulatedNode from, SimulatedNode to, AppMessage message, CancellationToken ct)
+    public async Task<AppMessage> SendAsync(
+        SimulatedNode from,
+        SimulatedNode to,
+        AppMessage message,
+        CancellationToken ct)
     {
         await EnsureSessionAsync(from, to, ct);
 

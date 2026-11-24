@@ -71,7 +71,8 @@ public sealed class ScenarioSettings
     {
         if (!topology.AreNeighbours(DirectClient, DirectServer))
         {
-            throw InvalidConfiguration($"Direct scenario nodes {DirectClient} and {DirectServer} are not neighbours");
+            throw InvalidConfiguration(
+                $"Direct scenario nodes {DirectClient} and {DirectServer} are not neighbours");
         }
     }
 
@@ -79,7 +80,8 @@ public sealed class ScenarioSettings
     {
         if (topology.AreNeighbours(MeshClient, MeshServer))
         {
-            throw InvalidConfiguration($"Mesh scenario nodes {MeshClient} and {MeshServer} must not be neighbours");
+            throw InvalidConfiguration(
+                $"Mesh scenario nodes {MeshClient} and {MeshServer} must not be neighbours");
         }
 
         RequireRoute(topology, MeshClient, MeshServer);

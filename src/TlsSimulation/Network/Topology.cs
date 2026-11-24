@@ -78,16 +78,10 @@ public sealed class Topology
 
     private static void AddLink(Dictionary<string, SortedSet<string>> neighbours, string link)
     {
-        var parts = link.Split(LinkSeparator);
+        var (first, second) = ParseLink(link);
 
-        if (parts.Length != LinkPartCount || parts.Any(string.IsNullOrWhiteSpace))
-        {
-            throw InvalidConfiguration($"Link {link} is not in the form X-Y");
-        }
-
-        var (first, second) = (parts[0], parts[1]);
-
-        if (!neighbours.TryGetValue(first, out var firstNeighbours) || !neighbours.TryGetValue(second, out var secondNeighbours))
+        if (!neighbours.TryGetValue(first, out var firstNeighbours)
+            || !neighbours.TryGetValue(second, out var secondNeighbours))
         {
             throw InvalidConfiguration($"Link {link} refers to an unknown node");
         }
@@ -103,6 +97,18 @@ public sealed class Topology
         }
 
         secondNeighbours.Add(first);
+    }
+
+    private static (string First, string Second) ParseLink(string link)
+    {
+        var parts = link.Split(LinkSeparator);
+
+        if (parts.Length != LinkPartCount || parts.Any(string.IsNullOrWhiteSpace))
+        {
+            throw InvalidConfiguration($"Link {link} is not in the form X-Y");
+        }
+
+        return (parts[0], parts[1]);
     }
 
     private static List<string> BuildPath(Dictionary<string, string> previous, string from, string to)
@@ -124,7 +130,11 @@ public sealed class Topology
     private static TlsSimulationException InvalidConfiguration(string message) =>
         new(SimulationFailure.InvalidConfiguration, message);
 
-    private void Visit(string current, Dictionary<string, string> previous, HashSet<string> visited, Queue<string> queue)
+    private void Visit(
+        string current,
+        Dictionary<string, string> previous,
+        HashSet<string> visited,
+        Queue<string> queue)
     {
         foreach (var neighbour in _neighbours[current])
         {

@@ -2,14 +2,29 @@ using System.Security.Cryptography;
 
 namespace TlsSimulation.Crypto;
 
-public sealed record SessionKeys(byte[] ClientWriteKey, byte[] ServerWriteKey, byte[] ClientWriteIv, byte[] ServerWriteIv)
+public sealed record SessionKeys(
+    byte[] ClientWriteKey,
+    byte[] ServerWriteKey,
+    byte[] ClientWriteIv,
+    byte[] ServerWriteIv)
 {
     private const int KeyBlockLength = (TlsConstants.WriteKeyLength + TlsConstants.WriteIvLength) * 2;
 
-    public static SessionKeys Derive(ReadOnlySpan<byte> premasterSecret, ReadOnlySpan<byte> clientRandom, ReadOnlySpan<byte> serverRandom)
+    public static SessionKeys Derive(
+        ReadOnlySpan<byte> premasterSecret,
+        ReadOnlySpan<byte> clientRandom,
+        ReadOnlySpan<byte> serverRandom)
     {
-        var masterSecret = TlsPrf.Derive(premasterSecret, TlsConstants.MasterSecretLabel, [.. clientRandom, .. serverRandom], TlsConstants.MasterSecretLength);
-        var keyBlock = TlsPrf.Derive(masterSecret, TlsConstants.KeyExpansionLabel, [.. serverRandom, .. clientRandom], KeyBlockLength);
+        var masterSecret = TlsPrf.Derive(
+            premasterSecret,
+            TlsConstants.MasterSecretLabel,
+            [.. clientRandom, .. serverRandom],
+            TlsConstants.MasterSecretLength);
+        var keyBlock = TlsPrf.Derive(
+            masterSecret,
+            TlsConstants.KeyExpansionLabel,
+            [.. serverRandom, .. clientRandom],
+            KeyBlockLength);
         CryptographicOperations.ZeroMemory(masterSecret);
 
         const int serverKeyStart = TlsConstants.WriteKeyLength;

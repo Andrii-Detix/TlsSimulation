@@ -13,7 +13,11 @@ public sealed partial class RadioLink(
     private readonly TimeProvider _timeProvider = timeProvider;
     private readonly ILogger<RadioLink> _logger = logger;
 
-    public async Task<byte[]> TransmitAsync(string from, string to, byte[] data, CancellationToken ct)
+    public async Task<byte[]> TransmitAsync(
+        string from,
+        string to,
+        byte[] data,
+        CancellationToken ct)
     {
         var sent = PacketFragmenter.Split(data, _packetSize);
         List<Packet> received = [];
@@ -39,9 +43,13 @@ public sealed partial class RadioLink(
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Debug, Message = "{From} -> {To}: packet {Sequence}/{Total} ({Size} B)")]
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{From} -> {To}: packet {Sequence}/{Total} ({Size} B)")]
     private partial void LogPacket(string from, string to, int sequence, int total, int size);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "{From} -> {To}: {Bytes} B in {Packets} packets")]
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "{From} -> {To}: {Bytes} B in {Packets} packets")]
     private partial void LogTransmitted(string from, string to, int bytes, int packets);
 }

@@ -28,19 +28,46 @@ public sealed partial class RootCertificateAuthority : IDisposable
         Certificate.Dispose();
     }
 
-    private static X509Certificate2 CreateRoot(CertificateAuthorityOptions options, TimeProvider timeProvider)
+    private static X509Certificate2 CreateRoot(
+        CertificateAuthorityOptions options,
+        TimeProvider timeProvider)
     {
         using var key = RSA.Create(options.RootKeySize);
-        var request = new CertificateRequest(options.RootSubjectName, key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-        request.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
-        request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign | X509KeyUsageFlags.CrlSign, true));
-        request.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(request.PublicKey, false));
+        var request = new CertificateRequest(
+            options.RootSubjectName,
+            key,
+            HashAlgorithmName.SHA256,
+            RSASignaturePadding.Pkcs1);
+        AddExtensions(request);
 
-        var now = timeProvider.GetUtcNow();
-        var notBefore = new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, now.Minute, now.Second, TimeSpan.Zero);
+        var notBefore = TruncateToSeconds(timeProvider.GetUtcNow());
         return request.CreateSelfSigned(notBefore, notBefore.AddDays(options.RootValidityDays));
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Root certificate created: subject {Subject}, thumbprint {Thumbprint}")]
+    private static void AddExtensions(CertificateRequest request)
+    {
+        const X509KeyUsageFlags keyUsage = X509KeyUsageFlags.KeyCertSign | X509KeyUsageFlags.CrlSign;
+        var extensions = request.CertificateExtensions;
+
+        extensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
+        extensions.Add(new X509KeyUsageExtension(keyUsage, true));
+        extensions.Add(new X509SubjectKeyIdentifierExtension(request.PublicKey, false));
+    }
+
+    private static DateTimeOffset TruncateToSeconds(DateTimeOffset value)
+    {
+        return new DateTimeOffset(
+            value.Year,
+            value.Month,
+            value.Day,
+            value.Hour,
+            value.Minute,
+            value.Second,
+            TimeSpan.Zero);
+    }
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Root certificate created: subject {Subject}, thumbprint {Thumbprint}")]
     private partial void LogRootCreated(string subject, string thumbprint);
 }

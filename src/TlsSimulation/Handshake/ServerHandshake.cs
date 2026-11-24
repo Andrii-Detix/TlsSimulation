@@ -62,8 +62,10 @@ public sealed partial class ServerHandshake(SimulatedNode server, string clientI
 
     public void HandleClientKeyExchange(ClientKeyExchange message)
     {
-        var clientRandom = _clientRandom ?? throw new InvalidOperationException("The ClientHello has not been handled");
-        var serverRandom = _serverRandom ?? throw new InvalidOperationException("The ClientHello has not been handled");
+        var clientRandom = _clientRandom
+            ?? throw new InvalidOperationException("The ClientHello has not been handled");
+        var serverRandom = _serverRandom
+            ?? throw new InvalidOperationException("The ClientHello has not been handled");
 
         if (_session is not null)
         {
@@ -74,11 +76,7 @@ public sealed partial class ServerHandshake(SimulatedNode server, string clientI
 
         try
         {
-            LogPremasterDecrypted(_server.Id);
-
-            var keys = SessionKeys.Derive(premaster, clientRandom, serverRandom);
-            LogKeysDerived(_server.Id);
-            _session = SecureSession.ForServer(_clientId, keys);
+            DeriveSession(premaster, clientRandom, serverRandom);
         }
         finally
         {
@@ -88,7 +86,8 @@ public sealed partial class ServerHandshake(SimulatedNode server, string clientI
 
     public Finished HandleClientFinished(Finished finished)
     {
-        var session = _session ?? throw new InvalidOperationException("The ClientKeyExchange has not been handled");
+        var session = _session
+            ?? throw new InvalidOperationException("The ClientKeyExchange has not been handled");
 
         if (_isComplete)
         {
@@ -107,6 +106,15 @@ public sealed partial class ServerHandshake(SimulatedNode server, string clientI
         _isComplete = true;
 
         return response;
+    }
+
+    private void DeriveSession(byte[] premaster, byte[] clientRandom, byte[] serverRandom)
+    {
+        LogPremasterDecrypted(_server.Id);
+
+        var keys = SessionKeys.Derive(premaster, clientRandom, serverRandom);
+        LogKeysDerived(_server.Id);
+        _session = SecureSession.ForServer(_clientId, keys);
     }
 
     private byte[] DecryptPremaster(ClientKeyExchange message)
@@ -149,7 +157,9 @@ public sealed partial class ServerHandshake(SimulatedNode server, string clientI
     {
         try
         {
-            return CryptographicOperations.FixedTimeEquals(session.Unprotect(finished.Record), ReadyBytes);
+            var plaintext = session.Unprotect(finished.Record);
+
+            return CryptographicOperations.FixedTimeEquals(plaintext, ReadyBytes);
         }
         catch (TlsSimulationException ex) when (ex.Failure == SimulationFailure.RecordRejected)
         {
@@ -167,12 +177,15 @@ public sealed partial class ServerHandshake(SimulatedNode server, string clientI
         Message = "[2] {Server} -> {Client}: ServerHello random={Random} with certificate {Subject}")]
     private partial void LogServerHello(string server, string client, string random, string subject);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "[4] {Server} decrypted the premaster secret with its private key")]
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[4] {Server} decrypted the premaster secret with its private key")]
     private partial void LogPremasterDecrypted(string server);
 
     [LoggerMessage(
         Level = LogLevel.Information,
-        Message = "[5] {Node} derived AES-256-GCM session keys from client random, server random and premaster")]
+        Message = "[5] {Node} derived AES-256-GCM session keys " +
+            "from client random, server random and premaster")]
     private partial void LogKeysDerived(string node);
 
     [LoggerMessage(

@@ -63,7 +63,11 @@ public sealed class SimulationSettings
     private static IEnumerable<string> CollectMessages(object instance)
     {
         List<ValidationResult> results = [];
-        Validator.TryValidateObject(instance, new ValidationContext(instance), results, validateAllProperties: true);
+        Validator.TryValidateObject(
+            instance,
+            new ValidationContext(instance),
+            results,
+            validateAllProperties: true);
 
         return results.Select(result => result.ErrorMessage ?? "The configuration is invalid.");
     }

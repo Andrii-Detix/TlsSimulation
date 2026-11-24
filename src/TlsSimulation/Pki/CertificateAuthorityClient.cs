@@ -18,7 +18,9 @@ public sealed class CertificateAuthorityClient(HttpClient httpClient)
 
         if (!response.IsSuccessStatusCode)
         {
-            throw new TlsSimulationException(SimulationFailure.CertificateIssuanceFailed, await ReadProblemMessageAsync(response, ct));
+            throw new TlsSimulationException(
+                SimulationFailure.CertificateIssuanceFailed,
+                await ReadProblemMessageAsync(response, ct));
         }
 
         var body = await ReadBodyAsync<IssueCertificateResponse>(response, ct);
@@ -26,14 +28,21 @@ public sealed class CertificateAuthorityClient(HttpClient httpClient)
         return body.CertificatePem;
     }
 
-    public async Task<ValidateCertificateResponse> ValidateAsync(string certificatePem, string expectedNodeId, CancellationToken ct)
+    public async Task<ValidateCertificateResponse> ValidateAsync(
+        string certificatePem,
+        string expectedNodeId,
+        CancellationToken ct)
     {
-        using var response = await PostAsync(ValidatePath, new ValidateCertificateRequest(certificatePem, expectedNodeId), ct);
+        var request = new ValidateCertificateRequest(certificatePem, expectedNodeId);
+        using var response = await PostAsync(ValidatePath, request, ct);
 
         return await ReadBodyAsync<ValidateCertificateResponse>(response, ct);
     }
 
-    private async Task<HttpResponseMessage> PostAsync<TRequest>(string path, TRequest request, CancellationToken ct)
+    private async Task<HttpResponseMessage> PostAsync<TRequest>(
+        string path,
+        TRequest request,
+        CancellationToken ct)
     {
         try
         {
@@ -66,11 +75,14 @@ public sealed class CertificateAuthorityClient(HttpClient httpClient)
         return body ?? throw CreateProtocolViolationException();
     }
 
-    private static async Task<string> ReadProblemMessageAsync(HttpResponseMessage response, CancellationToken ct)
+    private static async Task<string> ReadProblemMessageAsync(
+        HttpResponseMessage response,
+        CancellationToken ct)
     {
         try
         {
-            using var document = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+            await using var stream = await response.Content.ReadAsStreamAsync(ct);
+            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
 
             return ReadProblemText(document.RootElement) ?? CreateStatusMessage(response);
         }

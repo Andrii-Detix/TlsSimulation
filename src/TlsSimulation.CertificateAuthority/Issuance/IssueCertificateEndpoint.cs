@@ -7,10 +7,15 @@ public static class IssueCertificateEndpoint
     public static IEndpointRouteBuilder MapIssueCertificateEndpoint(this IEndpointRouteBuilder app)
     {
         app.MapPost("/certificates", (IssueCertificateRequest request, LeafCertificateIssuer issuer) =>
-            string.IsNullOrWhiteSpace(request.NodeId) || string.IsNullOrWhiteSpace(request.CsrPem)
+            IsMissingRequiredField(request)
                 ? BadRequest("The fields nodeId and csrPem are required.")
                 : IssueCertificate(request, issuer));
         return app;
+    }
+
+    private static bool IsMissingRequiredField(IssueCertificateRequest request)
+    {
+        return string.IsNullOrWhiteSpace(request.NodeId) || string.IsNullOrWhiteSpace(request.CsrPem);
     }
 
     private static IResult IssueCertificate(IssueCertificateRequest request, LeafCertificateIssuer issuer)

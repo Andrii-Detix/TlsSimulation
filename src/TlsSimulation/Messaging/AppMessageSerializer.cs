@@ -34,6 +34,8 @@ public static class AppMessageSerializer
 
     private static TlsSimulationException CreateMalformedException()
     {
-        return new TlsSimulationException(SimulationFailure.ProtocolViolation, "Malformed application message");
+        return new TlsSimulationException(
+            SimulationFailure.ProtocolViolation,
+            "Malformed application message");
     }
 }

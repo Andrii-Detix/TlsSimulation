@@ -47,19 +47,11 @@ public sealed partial class ClientHandshake(
 
     public async Task<ClientKeyExchange> HandleServerHelloAsync(ServerHello hello, CancellationToken ct)
     {
-        var clientRandom = _clientRandom ?? throw new InvalidOperationException("The ClientHello has not been created");
+        var clientRandom = _clientRandom
+            ?? throw new InvalidOperationException("The ClientHello has not been created");
 
-        if (_session is not null)
-        {
-            throw new InvalidOperationException("The ServerHello was already handled");
-        }
-
-        if (hello.Random.Length != TlsConstants.RandomLength)
-        {
-            throw new TlsSimulationException(
-                SimulationFailure.HandshakeFailed,
-                $"ServerHello from {_expectedServerId} carries a random value of the wrong length");
-        }
+        EnsureServerHelloNotHandled();
+        EnsureRandomLength(hello);
 
         await VerifyCertificateAsync(hello.CertificatePem, ct);
 
@@ -67,14 +59,7 @@ public sealed partial class ClientHandshake(
 
         try
         {
-            var encryptedPremaster = EncryptPremaster(hello.CertificatePem, premaster);
-            LogClientKeyExchange(_client.Id, _expectedServerId, premaster.Length);
-
-            var keys = SessionKeys.Derive(premaster, clientRandom, hello.Random);
-            LogKeysDerived(_client.Id);
-            _session = SecureSession.ForClient(_expectedServerId, keys);
-
-            return new ClientKeyExchange(encryptedPremaster);
+            return ExchangeKeys(hello, clientRandom, premaster);
         }
         finally
         {
@@ -105,9 +90,42 @@ public sealed partial class ClientHandshake(
         return session;
     }
 
+    private void EnsureServerHelloNotHandled()
+    {
+        if (_session is not null)
+        {
+            throw new InvalidOperationException("The ServerHello was already handled");
+        }
+    }
+
+    private void EnsureRandomLength(ServerHello hello)
+    {
+        if (hello.Random.Length != TlsConstants.RandomLength)
+        {
+            throw new TlsSimulationException(
+                SimulationFailure.HandshakeFailed,
+                $"ServerHello from {_expectedServerId} carries a random value of the wrong length");
+        }
+    }
+
+    private ClientKeyExchange ExchangeKeys(ServerHello hello, byte[] clientRandom, byte[] premaster)
+    {
+        var encryptedPremaster = EncryptPremaster(hello.CertificatePem, premaster);
+        LogClientKeyExchange(_client.Id, _expectedServerId, premaster.Length);
+
+        var keys = SessionKeys.Derive(premaster, clientRandom, hello.Random);
+        LogKeysDerived(_client.Id);
+        _session = SecureSession.ForClient(_expectedServerId, keys);
+
+        return new ClientKeyExchange(encryptedPremaster);
+    }
+
     private async Task VerifyCertificateAsync(string certificatePem, CancellationToken ct)
     {
-        var validation = await _certificateAuthority.ValidateAsync(certificatePem, _expectedServerId, ct);
+        var validation = await _certificateAuthority.ValidateAsync(
+            certificatePem,
+            _expectedServerId,
+            ct);
         LogCertificateVerified(_client.Id, _expectedServerId, DescribeResult(validation));
 
         if (!validation.IsValid)
@@ -145,14 +163,17 @@ public sealed partial class ClientHandshake(
 
     private SecureSession RequireSession()
     {
-        return _session ?? throw new InvalidOperationException("The ServerHello has not been handled");
+        return _session
+            ?? throw new InvalidOperationException("The ServerHello has not been handled");
     }
 
     private static bool IsReady(SecureSession session, Finished finished)
     {
         try
         {
-            return CryptographicOperations.FixedTimeEquals(session.Unprotect(finished.Record), ReadyBytes);
+            var plaintext = session.Unprotect(finished.Record);
+
+            return CryptographicOperations.FixedTimeEquals(plaintext, ReadyBytes);
         }
         catch (TlsSimulationException ex) when (ex.Failure == SimulationFailure.RecordRejected)
         {
@@ -170,20 +191,26 @@ public sealed partial class ClientHandshake(
         return Convert.ToHexStringLower(random.AsSpan(0, LoggedRandomLength)) + RandomSuffix;
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "[1] {Client} -> {Server}: ClientHello random={Random}")]
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[1] {Client} -> {Server}: ClientHello random={Random}")]
     private partial void LogClientHello(string client, string server, string random);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "[3] {Client} verified certificate of {Server} at the CA: {Result}")]
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[3] {Client} verified certificate of {Server} at the CA: {Result}")]
     private partial void LogCertificateVerified(string client, string server, string result);
 
     [LoggerMessage(
         Level = LogLevel.Information,
-        Message = "[4] {Client} -> {Server}: ClientKeyExchange ({Length} B premaster encrypted with the certificate public key)")]
+        Message = "[4] {Client} -> {Server}: ClientKeyExchange " +
+            "({Length} B premaster encrypted with the certificate public key)")]
     private partial void LogClientKeyExchange(string client, string server, int length);
 
     [LoggerMessage(
         Level = LogLevel.Information,
-        Message = "[5] {Node} derived AES-256-GCM session keys from client random, server random and premaster")]
+        Message = "[5] {Node} derived AES-256-GCM session keys " +
+            "from client random, server random and premaster")]
     private partial void LogKeysDerived(string node);
 
     [LoggerMessage(
