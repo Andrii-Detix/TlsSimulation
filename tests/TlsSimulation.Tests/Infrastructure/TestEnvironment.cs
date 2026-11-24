@@ -7,6 +7,7 @@ public sealed class TestEnvironment : IDisposable
 {
     private const int PacketSize = 64;
     private const int FileChunkSize = 32;
+    private const string CertificateAuthorityUrl = "http://localhost:5080";
 
     private readonly CertificateAuthorityFactory _factory;
     private readonly HttpClient _httpClient;
@@ -34,12 +35,23 @@ public sealed class TestEnvironment : IDisposable
         var directoryPath = Directory.CreateTempSubdirectory().FullName;
         var settings = new SimulationSettings
         {
+            CertificateAuthorityUrl = CertificateAuthorityUrl,
             PacketSize = PacketSize,
             PacketDelayMilliseconds = 0,
             FileChunkSize = FileChunkSize,
             ReceivedFilesDirectory = directoryPath,
             Nodes = nodes,
             Links = links,
+            Scenarios = new ScenarioSettings
+            {
+                DirectClient = "A",
+                DirectServer = "B",
+                MeshClient = "A",
+                MeshServer = "E",
+                BroadcastOrigin = "A",
+                Impostor = "F",
+                SampleFile = "Samples/sample.txt",
+            },
         };
 
         var environment = await CreateEnvironmentOrDisposeHostAsync(settings, factory, httpClient, ct);
