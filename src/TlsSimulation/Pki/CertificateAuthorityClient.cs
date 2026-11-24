@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using TlsSimulation.CertificateAuthority.Contracts;
 using TlsSimulation.Setup;
 
@@ -15,13 +16,7 @@ public sealed class CertificateAuthorityClient(HttpClient httpClient)
     public async Task<string> IssueCertificateAsync(string nodeId, string csrPem, CancellationToken ct)
     {
         using var response = await PostAsync(IssuePath, new IssueCertificateRequest(nodeId, csrPem), ct);
-
-        if (!response.IsSuccessStatusCode)
-        {
-            throw new TlsSimulationException(
-                SimulationFailure.CertificateIssuanceFailed,
-                await ReadProblemMessageAsync(response, ct));
-        }
+        await EnsureSuccessAsync(response, SimulationFailure.CertificateIssuanceFailed, ct);
 
         var body = await ReadBodyAsync<IssueCertificateResponse>(response, ct);
 
@@ -35,6 +30,7 @@ public sealed class CertificateAuthorityClient(HttpClient httpClient)
     {
         var request = new ValidateCertificateRequest(certificatePem, expectedNodeId);
         using var response = await PostAsync(ValidatePath, request, ct);
+        await EnsureSuccessAsync(response, SimulationFailure.ProtocolViolation, ct);
 
         return await ReadBodyAsync<ValidateCertificateResponse>(response, ct);
     }
@@ -75,38 +71,41 @@ public sealed class CertificateAuthorityClient(HttpClient httpClient)
         return body ?? throw CreateProtocolViolationException();
     }
 
+    private static async Task EnsureSuccessAsync(
+        HttpResponseMessage response,
+        SimulationFailure failure,
+        CancellationToken ct)
+    {
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new TlsSimulationException(failure, await ReadProblemMessageAsync(response, ct));
+        }
+    }
+
     private static async Task<string> ReadProblemMessageAsync(
         HttpResponseMessage response,
         CancellationToken ct)
     {
+        var problem = await ReadProblemAsync(response, ct);
+
+        return ReadString(problem, "detail") ?? ReadString(problem, "title") ?? CreateStatusMessage(response);
+    }
+
+    private static async Task<JsonObject?> ReadProblemAsync(HttpResponseMessage response, CancellationToken ct)
+    {
         try
         {
-            await using var stream = await response.Content.ReadAsStreamAsync(ct);
-            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
-
-            return ReadProblemText(document.RootElement) ?? CreateStatusMessage(response);
+            return await response.Content.ReadFromJsonAsync<JsonObject>(ct);
         }
         catch (JsonException)
         {
-            return CreateStatusMessage(response);
-        }
-    }
-
-    private static string? ReadProblemText(JsonElement problem)
-    {
-        if (problem.ValueKind != JsonValueKind.Object)
-        {
             return null;
         }
-
-        return ReadString(problem, "detail") ?? ReadString(problem, "title");
     }
 
-    private static string? ReadString(JsonElement problem, string propertyName)
+    private static string? ReadString(JsonObject? problem, string propertyName)
     {
-        return problem.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.String
-            ? value.GetString()
-            : null;
+        return problem?[propertyName] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
     }
 
     private static string CreateStatusMessage(HttpResponseMessage response)

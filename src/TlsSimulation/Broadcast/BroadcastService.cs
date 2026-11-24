@@ -3,7 +3,10 @@ using TlsSimulation.Messaging;
 using TlsSimulation.Network;
 using TlsSimulation.Nodes;
 using TlsSimulation.Setup;
-using Transmission = (TlsSimulation.Nodes.SimulatedNode Sender, TlsSimulation.Nodes.SimulatedNode Receiver, int Hop);
+using Transmission = (
+    TlsSimulation.Nodes.SimulatedNode Sender,
+    TlsSimulation.Nodes.SimulatedNode Receiver,
+    TlsSimulation.Messaging.BroadcastMessage Message);
 
 namespace TlsSimulation.Broadcast;
 
@@ -23,19 +26,18 @@ public sealed partial class BroadcastService(
         string text,
         CancellationToken ct)
     {
-        var messageId = Guid.NewGuid();
-        origin.MarkBroadcastSeen(messageId);
+        var message = new BroadcastMessage(Guid.NewGuid(), origin.Id, 1, text);
+        origin.MarkBroadcastSeen(message.MessageId);
 
         Queue<Transmission> queue = [];
-        EnqueueNeighbours(queue, origin, null, 1);
+        EnqueueNeighbours(queue, origin, null, message);
 
         List<(string Receiver, int Hop)> firstDeliveries = [];
         var transmissions = 0;
 
         while (queue.TryDequeue(out var step))
         {
-            var message = new BroadcastMessage(messageId, origin.Id, step.Hop, text);
-            await TransmitAsync(queue, firstDeliveries, step, message, ct);
+            await TransmitAsync(queue, firstDeliveries, step, ct);
             transmissions++;
         }
 
@@ -44,7 +46,7 @@ public sealed partial class BroadcastService(
         var duplicatesDropped = transmissions - reached.Count;
 
         return new BroadcastReport(
-            messageId,
+            message.MessageId,
             origin.Id,
             reached,
             hops,
@@ -56,10 +58,9 @@ public sealed partial class BroadcastService(
         Queue<Transmission> queue,
         List<(string Receiver, int Hop)> firstDeliveries,
         Transmission step,
-        BroadcastMessage message,
         CancellationToken ct)
     {
-        var delivered = await _messenger.SendAsync(step.Sender, step.Receiver, message, ct);
+        var delivered = await _messenger.SendAsync(step.Sender, step.Receiver, step.Message, ct);
         var received = ExpectBroadcast(step.Receiver, step.Sender, delivered);
 
         if (Receive(queue, step.Sender, step.Receiver, received))
@@ -93,7 +94,7 @@ public sealed partial class BroadcastService(
         }
 
         LogBroadcastReceived(receiver.Id, received.Text, received.Origin, sender.Id, received.Hop);
-        EnqueueNeighbours(queue, receiver, sender.Id, received.Hop + 1);
+        EnqueueNeighbours(queue, receiver, sender.Id, received with { Hop = received.Hop + 1 });
 
         return true;
     }
@@ -102,13 +103,13 @@ public sealed partial class BroadcastService(
         Queue<Transmission> queue,
         SimulatedNode sender,
         string? excludedNeighbour,
-        int hop)
+        BroadcastMessage message)
     {
         var neighbours = _topology.NeighboursOf(sender.Id).Where(id => id != excludedNeighbour);
 
         foreach (var neighbour in neighbours)
         {
-            queue.Enqueue((sender, _nodes[neighbour], hop));
+            queue.Enqueue((sender, _nodes[neighbour], message));
         }
     }
 
