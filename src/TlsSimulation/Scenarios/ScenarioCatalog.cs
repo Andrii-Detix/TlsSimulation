@@ -2,7 +2,12 @@ namespace TlsSimulation.Scenarios;
 
 public static class ScenarioCatalog
 {
-    public static IReadOnlyList<IScenario> All { get; } = [new HandshakeScenario(), new MeshScenario()];
+    public static IReadOnlyList<IScenario> All { get; } = [
+        new HandshakeScenario(),
+        new MeshScenario(),
+        new FileTransferScenario(),
+        new BroadcastScenario(),
+    ];
 
     public static IScenario? Find(string name)
     {

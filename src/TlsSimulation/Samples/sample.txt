@@ -1,0 +1,16 @@
+Secure channels protect messages that travel across a network of nodes.
+Before any data is sent, two parties run a handshake: the client greets the
+server, the server proves its identity with a certificate issued by a trusted
+authority, and both sides derive the same session keys from a shared secret.
+After the handshake every message is encrypted and authenticated, so a node
+that only relays the packets can neither read nor change them.
+
+This file is a small sample used by the file transfer demo. The sender splits
+it into chunks of a fixed size, and each chunk travels over the secure channel
+from one node to another through every node on the route. The receiver puts
+the chunks back together, checks the size and the SHA-256 hash announced at
+the start of the transfer, and only then writes the file to disk.
+
+If a single byte were altered on the way, the hash would not match and the
+file would be rejected. That is the point of the demonstration: the content
+arrives complete, unchanged and readable only by the intended receiver.

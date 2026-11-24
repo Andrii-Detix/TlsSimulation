@@ -11,6 +11,8 @@ public sealed class ScenarioCatalogTests
     [Theory]
     [InlineData("handshake")]
     [InlineData("mesh")]
+    [InlineData("file")]
+    [InlineData("broadcast")]
     public async Task Find_WhenScenarioIsRegistered_ReturnsScenarioThatCompletes(string name)
     {
         // Arrange
