@@ -13,6 +13,8 @@ public sealed class ScenarioCatalogTests
     [InlineData("mesh")]
     [InlineData("file")]
     [InlineData("broadcast")]
+    [InlineData("impostor")]
+    [InlineData("tamper")]
     public async Task Find_WhenScenarioIsRegistered_ReturnsScenarioThatCompletes(string name)
     {
         // Arrange

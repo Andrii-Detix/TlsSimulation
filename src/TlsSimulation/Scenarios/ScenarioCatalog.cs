@@ -7,6 +7,8 @@ public static class ScenarioCatalog
         new MeshScenario(),
         new FileTransferScenario(),
         new BroadcastScenario(),
+        new ImpostorScenario(),
+        new TamperScenario(),
     ];
 
     public static IScenario? Find(string name)
